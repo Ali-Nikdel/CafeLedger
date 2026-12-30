@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'">
+<title>دفتر حساب کافه</title>
+<style>
+@font-face{font-family:v;src:url(vazir.woff2)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#faf8f3;color:#202f2b;font:16px/1.65 v,sans-serif;--g:#114d42;--c:#ab4528;--m:#67746f}
+main{max-width:600px;margin:auto;padding:16px 19px 110px}
+button,input{font:inherit;color:inherit;border:0;border-radius:16px;padding:12px;background:white;min-height:48px;min-width:0}
+button{font-weight:650;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+button:active{filter:brightness(.88)}button:disabled{opacity:.45}
+h1,h2,p{margin:0}h1{font-size:23px;overflow-wrap:anywhere}h2{font-size:18px}
+header,.row,.line,nav{display:flex;align-items:center;gap:10px}
+header{margin-bottom:19px}.fill,nav button{flex:1;min-width:0}
+svg{width:24px;height:24px;flex:none}
+.hero{background:#114d42;color:white;padding:22px;border-radius:25px;position:relative;overflow:hidden;margin-bottom:16px}
+.hero:after{content:'';position:absolute;left:-88px;top:-85px;border:1px solid #ffffff25;border-radius:50%;width:180px;height:180px;box-shadow:0 0 0 21px #ffffff09,0 0 0 43px #ffffff08}
+.hero small{color:#d4ede4}.hero b{font-size:26px;font-size:clamp(23px,7vw,34px);margin-left:6px;overflow-wrap:anywhere}.hero p{margin:4px 0}
+.hero svg{width:45px;height:45px;color:#ffce94;position:absolute;left:25px;top:21px}
+small,.muted{color:var(--m);font-size:14px;font-weight:450}
+.primary{color:white;background:var(--g)}.plus{background:var(--c);color:white}
+.ghost{color:var(--g);background:#e3efe9}.bare{background:transparent;color:var(--g)}
+footer{position:fixed;bottom:0;left:0;right:0;padding:14px 19px 19px;background:linear-gradient(transparent,#faf8f3 20%)}
+footer button{width:100%;margin:auto;max-width:562px;height:56px}
+input{width:100%;border:1px solid #dddeda;outline-color:var(--g)}
+.search{position:relative}.search input{padding-right:46px}.search svg{position:absolute;right:14px;top:14px;color:var(--m)}
+.line{justify-content:space-between;margin:22px 2px 11px}
+.row{width:100%;text-align:right;padding:14px;margin-bottom:9px;border:1px solid #ebeae4;overflow-wrap:anywhere}
+.badge{width:43px;height:43px;border-radius:15px;display:grid;place-items:center;background:#f8e6d9;color:var(--c);flex:none;font-size:19px}
+.green{color:var(--g);background:#e3efe9}.amount{color:var(--c);text-align:left;max-width:50%}
+.row small{display:block;font-size:12px}.row>svg{width:17px;color:#89948e}
+.empty{text-align:center;padding:35px 0}.empty svg{color:#ac693f;width:58px;height:58px;margin-bottom:8px}
+nav button{padding:14px 4px;font-size:15px;gap:4px}nav+button{width:100%;margin-top:9px}
+#shade{position:fixed;top:0;bottom:0;left:0;right:0;inset:0;background:#0b211f77;display:flex;align-items:flex-end;justify-content:center;z-index:5}
+#shade:empty{display:none}
+section{width:100%;max-width:600px;background:#faf8f3;padding:16px 20px 22px;border-radius:26px 26px 0 0;max-height:100%;overflow:auto}
+section header{margin-bottom:10px}section button{width:100%;margin-top:10px}header button{width:auto;margin:0}
+label{display:block;margin-bottom:12px;font-size:14px}
+label input{display:block;margin-top:5px;font-size:17px}
+#sum{font-size:25px;font-weight:700;direction:ltr;text-align:center;padding:6px}
+#error{color:var(--c);font-size:14px}
+#preview{font-weight:600;color:var(--g)}
+@supports not (aspect-ratio:1){nav button+button,.row>span+span,header>*+*{margin-right:8px}button svg{margin-left:4px}}
+.credits{border-top:1px solid #ffffff36;margin-top:12px;padding-top:10px;font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap}
+.tools{display:flex;justify-content:space-between;margin-bottom:12px}
+select{font:500 14px v,sans-serif;color:var(--g);background:#e3efe9;border:0;border-radius:12px;width:49%;min-height:44px;padding:5px}
+.credit{color:var(--g)}
+.danger{margin:28px auto;color:var(--c);background:transparent}
+.telegram{background:#086a96;color:white;margin-bottom:8px}
+</style>
+<main></main><div id="shade"></div>
+<script src="app.js"></script></html>
