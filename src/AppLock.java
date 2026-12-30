@@ -23,7 +23,7 @@ final class AppLock {
     private ScrollView panel;
     private LinearLayout box;
     private CancellationSignal pending;
-    private boolean locked;
+    private boolean locked,requested,recovering;
     private int generation;
 
     AppLock(Main host,FrameLayout root,View book){
@@ -43,6 +43,7 @@ final class AppLock {
         if(pending!=null){pending.cancel();pending=null;}
     }
     void leave(){
+        recovering=false;
         cancel();
         if(enabled())gate();
         else if(panel!=null)open();
@@ -74,7 +75,7 @@ final class AppLock {
         GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(15));return bg;
     }
     private TextView label(String t,int size,int color){
-        TextView v=new TextView(host); v.setText(t);v.setTextSize(size);v.setTextColor(color);
+        TextView v=new TextView(host); v.setText(t);v.setTextSize(size);v.setTextColor(host.night()?(color==0xffab4528?0xffffad94:0xffccede3):color);
         v.setGravity(Gravity.CENTER);v.setTextDirection(View.TEXT_DIRECTION_RTL);
         add(v);return v;
     }
@@ -83,7 +84,7 @@ final class AppLock {
         hideKeys();
         book.setVisibility(View.INVISIBLE);
         if(panel!=null)root.removeView(panel);
-        panel=new ScrollView(host);panel.setFillViewport(true);panel.setBackgroundColor(0xfffaf8f3);
+        panel=new ScrollView(host);panel.setFillViewport(true);panel.setBackgroundColor(host.night()?0xff101a18:0xfffaf8f3);
         box=new LinearLayout(host);box.setOrientation(LinearLayout.VERTICAL);
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         box.setPadding(dp(26),dp(18),dp(26),dp(30));box.setGravity(Gravity.CENTER);
@@ -95,14 +96,14 @@ final class AppLock {
     }
     private void action(String text,boolean primary,Runnable task){
         Button b=new Button(host);b.setText(text);b.setTextSize(16);b.setMinHeight(dp(52));
-        b.setBackground(shape(primary?GREEN:0xffe0eee8));b.setTextColor(primary?0xffffffff:GREEN);
+        b.setBackground(shape(primary?GREEN:(host.night()?0xff25473e:0xffe0eee8)));b.setTextColor(primary?0xffffffff:(host.night()?0xffbcf3de:GREEN));
         b.setOnClickListener(v->task.run());add(b);
     }
     private EditText field(String hint){
         EditText f=new EditText(host);f.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         f.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12)});
-        f.setHint(hint);f.setGravity(Gravity.CENTER);f.setTextColor(GREEN);f.setHintTextColor(0xff63766f);
-        f.setBackground(shape(0xffffffff));f.setMinHeight(dp(56));f.setSingleLine(true);f.setSaveEnabled(false);
+        f.setHint(hint);f.setGravity(Gravity.CENTER);f.setTextColor(host.night()?0xffeeeeee:GREEN);f.setHintTextColor(host.night()?0xffb0ccc3:0xff63766f);
+        f.setBackground(shape(host.night()?0xff23342f:0xffffffff));f.setMinHeight(dp(56));f.setSingleLine(true);f.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());f.setSaveEnabled(false);
         f.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         f.setImeOptions(EditorInfo.IME_ACTION_DONE|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         add(f);return f;
@@ -166,10 +167,23 @@ final class AppLock {
         action(manage?"ادامه":"ورود",true,test);submit(f,test);
         if(manage)action("انصراف",false,this::open);
         else if(bio()&&Build.VERSION.SDK_INT>=28)action("ورود بیومتریک",false,()->authenticate(false));
+        if(!manage)action("رمز را فراموش کرده‌ام",false,()->{
+            android.app.KeyguardManager km=host.getSystemService(android.app.KeyguardManager.class);
+            if(!km.isDeviceSecure()){host.notice("بازیابی به قفل امن گوشی نیاز دارد.");return;}
+            android.content.Intent intent=km.createConfirmDeviceCredentialIntent("دفتر حساب کافه","برای تعیین رمز جدید هویت خود را تأیید کن.");
+            if(intent==null){host.notice("تأیید هویت در دسترس نیست.");return;}
+            try{requested=true;host.startActivityForResult(intent,93);}
+            catch(RuntimeException e){requested=false;host.notice("تأیید هویت در دسترس نیست.");}
+        });
+    }
+    void recoveryResult(boolean ok){
+        boolean allowed=ok&&requested&&locked&&enabled();
+        requested=false;
+        if(allowed){recovering=true;setup();}
     }
     private void reset(){prefs.edit().remove("until").remove("tries").apply();}
     private void setup(){
-        page(enabled()?"تغییر رمز":"تعیین رمز عبور","رمز عددی ۶ تا ۱۲ رقمی انتخاب کن. رمز فراموش‌شده قابل بازیابی نیست. فایل پشتیبان با این رمز قفل نمی‌شود.");
+        page(enabled()?"تغییر رمز":"تعیین رمز عبور","رمز عددی ۶ تا ۱۲ رقمی انتخاب کن. بازیابی با احراز هویت گوشی انجام می‌شود. فایل پشتیبان با این رمز قفل نمی‌شود.");
         EditText first=field("رمز جدید"),second=field("تکرار رمز");
         first.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         first.setOnEditorActionListener((v,i,e)->{second.requestFocus();return true;});
@@ -181,11 +195,14 @@ final class AppLock {
             try{
                 String data=Base64.encodeToString(verifier(pin),Base64.NO_WRAP);
                 if(!prefs.edit().putString("pin",data).commit())throw new Exception();
+                if(recovering){
+                    prefs.edit().putBoolean("bio",false).apply();recovering=false;locked=false;
+                }
                 reset();protect();options();
             }catch(Exception e){msg.setText("ذخیره رمز ممکن نشد.");}
         };
         action("ذخیره رمز",true,save);submit(second,save);
-        action("انصراف",false,this::open);
+        action("انصراف",false,()->{if(recovering){recovering=false;gate();}else open();});
     }
     private void options(){
         page("قفل برنامه فعال است","با خروج از برنامه، دفتر قفل می‌شود. هر بیومتریک ثبت‌شده روی گوشی می‌تواند برای ورود استفاده شود.");

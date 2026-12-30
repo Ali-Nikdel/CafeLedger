@@ -1,0 +1,37 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const el={focus(){},select(){},insertAdjacentHTML(){},classList:{toggle(){}}};
+let saved;
+const ctx=vm.createContext({assert,document:{body:el,querySelector:()=>el},window:{scrollTo(){}},setInterval(){},
+ Phone:{sortMode:()=>0,dark:()=>false,load:()=>'[]',save:data=>{saved=data;return true}},read:()=>saved});
+for(const file of ['features','app'])vm.runInContext(fs.readFileSync('assets/'+file+'.js','utf8'),ctx);
+vm.runInContext(`
+const now=Date.now(),tx=(value,days)=>({value,note:'',at:now-days*DAY});
+const legacy=[{name:'نمونه',log:[tx(200,45),tx(-100,20),tx(50,1)]}];
+const p=parseData(JSON.stringify(legacy)).book[0];
+assert.equal(balance(p),150);
+assert.equal(debtDays(p,now),45);
+assert.equal(debtDays({log:[tx(15,30)]},now),30);
+assert.equal(debtDays({log:[tx(15,31),tx(-20,20),tx(10,2)]},now),2);
+assert.equal(cleanPhone('+۹۸ ۹۱۲-۳۴۵-۶۷۸۹'),'+989123456789');
+assert.equal(validPhone('123<45678'),false);
+assert.throws(()=>parseData(JSON.stringify({version:2,book:[{...p,phone:'<bad>'}],trash:[]})));
+p.phone='09000000000';
+commit([p],0);
+record(null,1);
+assert.equal(balance(book[0]),250);
+assert.equal(parseData(read()).trash.length,1);
+removeCustomer();
+$('form').onsubmit({preventDefault(){}});
+assert.equal(book.length,0);
+assert.equal(parseData(read()).trash.length,2);
+undelete(0);undelete(0);
+assert.equal(balance(book[0]),150);
+assert.equal(book[0].phone,p.phone);
+assert.equal(trash.length,0);
+assert.ok(statement(book[0],true).includes(statusText(150)));
+const deleted={person:p,removed:now-30*DAY};
+assert.equal(parseData(JSON.stringify({version:2,book:[],trash:[deleted]})).trash.length,0);
+deleted.removed=now-29*DAY;
+assert.equal(parseData(JSON.stringify({version:2,book:[],trash:[deleted]})).trash.length,1);
+`,ctx);
+console.log('Ledger tests passed');

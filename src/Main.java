@@ -107,16 +107,37 @@ public class Main extends Activity {
             catch(IOException e){}
             return "";
         }
-        @JavascriptInterface public boolean save(String json){
-            FileOutputStream out=null;
-            try {
-                byte[] data=json.getBytes(StandardCharsets.UTF_8);
-                if(data.length>LIMIT)return false;
-                out=ledger.startWrite();
-                out.write(data);
-                ledger.finishWrite(out);
-                return true;
-            } catch(IOException e){ if(out!=null)ledger.failWrite(out); return false; }
+        @JavascriptInterface public boolean save(String json,boolean replacing){
+            return Daily.save(Main.this,json,replacing);
+        }
+        @JavascriptInterface public String copies(){return Daily.list(Main.this);}
+        @JavascriptInterface public String snapshot(String name){return Daily.read(Main.this,name);}
+        @JavascriptInterface public boolean dark(){return night();}
+        @JavascriptInterface public void theme(boolean enabled){
+            getPreferences(0).edit().putBoolean("night",enabled).apply();
+            runOnUiThread(()->colors());
+        }
+        @JavascriptInterface public void message(String channel,String phone,String text){
+            runOnUiThread(()->{
+                if(lock.blocked()||!hasWindowFocus())return;
+                if(text.length()>150000){notice("صورت‌حساب طولانی است. بازه کوتاه‌تری انتخاب کن.");return;}
+                try{
+                    if("sms".equals(channel)){
+                        if(!phone.matches("[+]?[0-9]{7,15}"))return;
+                        startActivity(new Intent(Intent.ACTION_SENDTO,Uri.fromParts("smsto",phone,null)).putExtra("sms_body",text));
+                        return;
+                    }
+                    Intent intent=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
+                    String[] packages="telegram".equals(channel)?new String[]{"org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram"}:
+                        "whatsapp".equals(channel)?new String[]{"com.whatsapp","com.whatsapp.w4b"}:new String[]{};
+                    for(String pkg:packages){
+                        try{startActivity(intent.setPackage(pkg));return;}
+                        catch(ActivityNotFoundException | SecurityException ignored){}
+                    }
+                    if(packages.length!=0){notice("برنامه پیدا نشد. از گزینهٔ اشتراک‌گذاری استفاده کن.");return;}
+                    startActivity(Intent.createChooser(intent,"اشتراک‌گذاری صورت‌حساب"));
+                }catch(RuntimeException ex){notice("برنامه مناسب پیدا نشد.");}
+            });
         }
         @JavascriptInterface public void backup(boolean export){
             runOnUiThread(()->{
@@ -131,6 +152,7 @@ public class Main extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent i){
         super.onActivityResult(code,result,i);
+        if(code==93){lock.recoveryResult(result==RESULT_OK);return;}
         if(result!=RESULT_OK || i==null || i.getData()==null)return;
         Runnable handle=()->handleFile(code,i);
         if(lock.blocked())deferred=handle;else handle.run();
@@ -147,6 +169,15 @@ public class Main extends Activity {
                 web.evaluateJavascript("restore("+JSONObject.quote(data)+")",null);
             }
         } catch(Exception e){notice("خطا در خواندن یا نوشتن فایل");}
+    }
+    boolean night(){return getPreferences(0).getBoolean("night",false);}
+    void colors(){
+        int bg=night()?0xff101a18:0xfffaf8f3;
+        web.setBackgroundColor(bg);
+        ((View)web.getParent()).setBackgroundColor(bg);
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setSystemUiVisibility(night()?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
     protected void onCreate(Bundle b){
         super.onCreate(b);
@@ -171,6 +202,8 @@ public class Main extends Activity {
             });
         }
         setContentView(root);
+        colors();
+        Daily.schedule(this);
         lock=new AppLock(this,root,web);
         registerReceiver(screenOff,new IntentFilter(Intent.ACTION_SCREEN_OFF));
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::onBackPressed);
@@ -190,6 +223,10 @@ public class Main extends Activity {
         }
         if(deferred!=null){Runnable r=deferred;deferred=null;r.run();}
     }
+    protected void onResume(){
+        super.onResume();
+        if(loaded&&!lock.blocked())web.evaluateJavascript("if(typeof refreshDay==='function')refreshDay()",null);
+    }
     protected void onStop(){
         super.onStop();
         lock.leave();
@@ -201,4 +238,3 @@ public class Main extends Activity {
     }
     public void onBackPressed(){if(lock.back())return;web.evaluateJavascript("goBack()",r->{if("false".equals(r))moveTaskToBack(true);});}
 }
-

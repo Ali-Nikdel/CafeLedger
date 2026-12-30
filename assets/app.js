@@ -41,36 +41,41 @@ function valid(data){
  }
  return Number.isSafeInteger(total);
 }
-function commit(next,destination=current){
+function commit(next,destination=current,bin=trash,replacing=false){
+ bin=bin.filter(x=>x.removed>Date.now()-30*DAY);
  if(!valid(next))return error('مانده از محدودهٔ مجاز خارج می‌شود.');
- if(!Phone.save(JSON.stringify(next)))return error('ذخیره نشد. فضای خالی گوشی را بررسی کن.');
- book=next;current=destination;locked=false;closeSheet();render();return true;
+ if(!Phone.save(JSON.stringify({version:2,book:next,trash:bin}),replacing))return error('ذخیره نشد. فضای خالی گوشی را بررسی کن.');
+ book=next;trash=bin;current=destination;locked=false;closeSheet();render();return true;
 }
 function render(){
  window.scrollTo(0,0);
  if(current>=0)return profile();
+ const aged=book.filter(p=>debtDays(p)>=30).length;
  const due=book.map(balance).filter(n=>n>0);
  main.innerHTML=`<header><h1 class="fill">دفتر حساب کافه</h1><button aria-label="تنظیمات و پشتیبان‌گیری" onclick="backup()">${icon('menu')}</button></header>
  <div class="hero">${icon('cup')}<small>مجموع طلب‌ها</small><p><b>${num(due.reduce((a,b)=>a+b,0))}</b> تومان</p><small>${due.length?num(due.length)+' مشتری بدهکار':'مشتری بدهکار نداری'}</small><div class="credits">بستانکاری مشتری‌ها <strong>${money(total(book,-1))}</strong></div></div>
- ${book.length?'<div class="search">'+icon('search')+'<input type="search" placeholder="جست‌وجوی مشتری" oninput="query=this.value;list()" value="'+esc(query)+'"></div>':''}
+ ${aged?`<button class="late" onclick="filter=4;query='';render()">${num(aged)} مشتری با بدهی ۳۰ روزه یا بیشتر ‹</button>`:''}
+ ${book.length?'<div class="search">'+icon('search')+'<input type="search" placeholder="جست‌وجوی نام یا شماره" oninput="query=this.value;list()" value="'+esc(query)+'"></div>':''}
  <div class="line"><h2>مشتری‌ها</h2><small>${num(book.length)} نفر</small></div>${book.length?`<div class="tools">
-<select aria-label="نوع حساب" onchange="filter=+this.value;list()">${['همه حساب‌ها','بدهکاران','بستانکاران','تسویه شده'].map((m,i)=>`<option value="${i}" ${filter===i?'selected':''}>${m}</option>`).join('')}</select>
+<select aria-label="نوع حساب" onchange="filter=+this.value;list()">${['همه حساب‌ها','بدهکاران','بستانکاران','تسویه شده','۳۰ روز و بیشتر'].map((m,i)=>`<option value="${i}" ${filter===i?'selected':''}>${m}</option>`).join('')}</select>
 <select aria-label="مرتب‌سازی" onchange="sort=+this.value;Phone.setSort(sort);list()">${modes.map((m,i)=>`<option value="${i}" ${sort===i?'selected':''}>${i<2?'مبلغ '+(i?'کم به زیاد':'زیاد به کم'):i<4?m:'تاریخ · '+m}</option>`).join('')}</select></div>`:''}<div id="list"></div>
  <footer><button class="primary" onclick="customer()">${icon('plus')}افزودن مشتری</button></footer>`;
  list();
 }
 function list(){
- $('#list').innerHTML=book.map((p,i)=>({p,i,n:balance(p)})).filter(x=>key(x.p.name).includes(key(query)))
- .filter(x=>[true,x.n>0,x.n<0,x.n===0][filter]).sort(compare)
- .map(({p,i,n})=>`<button class="row" onclick="current=${i};render()"><span class="badge ${n>0?'':'green'}">${esc(Array.from(p.name)[0])}</span><span class="fill">${esc(p.name)}</span>${n?'<span class="amount '+(n<0?'credit':'')+'">'+num(Math.abs(n))+'<small>تومان · '+(n>0?'بدهکار':'بستانکار')+'</small></span>':'<small>تسویه شده</small>'}${icon('left')}</button>`).join('')
+ $('#list').innerHTML=book.map((p,i)=>({p,i,n:balance(p)})).filter(x=>key(x.p.name).includes(key(query))||(cleanPhone(query)&&(x.p.phone||"").includes(cleanPhone(query))))
+ .filter(x=>[true,x.n>0,x.n<0,x.n===0,debtDays(x.p)>=30][filter]).sort(compare)
+ .map(({p,i,n})=>`<button class="row" onclick="current=${i};render()"><span class="badge ${n>0?'':'green'}">${esc(Array.from(p.name)[0])}</span><span class="fill">${esc(p.name)}${debtDays(p)>=30?'<small class="age">'+num(debtDays(p))+' روز بدهکار</small>':''}</span>${n?'<span class="amount '+(n<0?'credit':'')+'">'+num(Math.abs(n))+'<small>تومان · '+(n>0?'بدهکار':'بستانکار')+'</small></span>':'<small>تسویه شده</small>'}${icon('left')}</button>`).join('')
  ||`<div class="empty">${icon('cup')}<h2>${book.length?'مشتری پیدا نشد':'اولین مشتری را اضافه کن'}</h2><small>${book.length?'نام یا فیلتر حساب را تغییر بده.':'برای شروع فقط یک اسم لازم است.'}</small></div>`;
 }
 function profile(){
  const p=book[current],n=balance(p);
- main.innerHTML=`<header><button aria-label="بازگشت" onclick="goBack()">${icon('back')}</button><h1 class="fill">${esc(p.name)}</h1><button aria-label="ویرایش نام" onclick="customer()">${icon('edit')}</button></header>
+ main.innerHTML=`<header><button aria-label="بازگشت" onclick="goBack()">${icon('back')}</button><h1 class="fill">${esc(p.name)}<small dir="ltr" style="display:block;text-align:right">${p.phone||''}</small></h1><button aria-label="ویرایش مشتری" onclick="customer()">${icon('edit')}</button></header>
  <div class="hero"><small>${n<0?'بستانکاری مشتری':'مانده بدهی'}</small><p><b>${num(Math.abs(n))}</b> تومان</p></div>
  <nav><button class="plus" onclick="change(1)">${icon('plus')}${n<0?'ثبت سفارش':'افزایش بدهی'}</button><button class="primary" onclick="change(-1)">${icon('minus')}${n>0?'کاهش بدهی':'ثبت بستانکاری'}</button></nav>
  <button class="ghost" onclick="settle()" ${n?'':'disabled'}>${icon('check')}${n<0?'بازپرداخت کل اعتبار':n?'تسویه کامل':'تسویه شده'}</button>
+ <nav class="extras"><button class="ghost" onclick="sharePage()">ارسال صورت‌حساب</button>${n>0?`<button class="ghost" onclick="remind()">${p.phone?'یادآوری پیامکی':'افزودن شماره'}</button>`:''}</nav>
+ ${debtDays(p)>=30?`<p class="age">${num(debtDays(p))} روز از شروع بدهی گذشته است.</p>`:''}
  <div class="line"><h2>ریز حساب</h2><small>${num(p.log.length)} تراکنش</small></div>
  ${p.log.slice().reverse().map((t,j)=>`<button class="row" onclick="change(${Math.sign(t.value)},${p.log.length-1-j})">
  <span class="badge ${t.value<0?'green':''}">${icon(t.value>0?'plus':'minus')}</span>
@@ -79,8 +84,8 @@ function profile(){
 }
 function removeCustomer(){
  const p=book[current];
- sheet('حذف مشتری',`<p><b>${esc(p.name)}</b> · ${statusText(balance(p))}</p><p>حساب و تمام ${num(p.log.length)} تراکنش این مشتری برای همیشه حذف می‌شود.</p>`,'حذف قطعی حساب',()=>{
-  if(commit(book.filter((_,i)=>i!==current),-1)){query='';filter=0;render()}
+ sheet('حذف مشتری',`<p><b>${esc(p.name)}</b> · ${statusText(balance(p))}</p><p>حساب و تمام ${num(p.log.length)} تراکنش این مشتری تا ۳۰ روز در سطل زباله می‌ماند.</p>`,'انتقال به سطل زباله',()=>{
+  if(commit(book.filter((_,i)=>i!==current),-1,[{person:p,removed:Date.now()},...trash])){query='';filter=0;render()}
  });
  $('form button').className='plus';
  $('form').insertAdjacentHTML('beforeend','<button type="button" class="ghost" onclick="closeSheet()">انصراف</button>');
@@ -102,12 +107,14 @@ function sheet(title,body,action,callback){
 function error(msg){$('#error').textContent=msg}
 function customer(){
  const edit=current>=0;
- sheet(edit?'ویرایش نام':'مشتری جدید','<label>نام مشتری<input id="name" maxlength="48" placeholder="مثلاً رضا" value="'+esc(edit?book[current].name:query)+'"></label>',edit?'ذخیره نام':'افزودن و باز کردن حساب',()=>{
+ sheet(edit?'ویرایش مشتری':'مشتری جدید','<label>نام مشتری<input id="name" maxlength="48" placeholder="مثلاً رضا" value="'+esc(edit?book[current].name:query)+'"></label><label>شماره تماس (اختیاری)<input dir="ltr" type="tel" id="phone" maxlength="22" value="'+(edit?book[current].phone:'')+'" placeholder="09…"></label>',edit?'ذخیره مشخصات':'افزودن و باز کردن حساب',()=>{
   let name=$('#name').value.trim();
   if(!key(name))return error('نام را وارد کن.');
   if(book.some((p,i)=>i!==current&&key(p.name)===key(name)))return error('این اسم قبلاً ثبت شده. یک نشانه به اسم اضافه کن.');
   const next=book.slice(),i=edit?current:next.length;
-  next[i]={name,created:edit?book[i].created:Date.now(),log:edit?book[i].log:[]};
+  const phone=cleanPhone($('#phone').value);
+  if(!validPhone(phone))return error('شماره تماس باید ۷ تا ۱۵ رقم باشد.');
+  next[i]={name,phone,id:edit?book[i].id:identifier(),created:edit?book[i].created:Date.now(),log:edit?book[i].log:[]};
   if(commit(next,i)){query='';filter=0}
  });
 }
@@ -116,7 +123,7 @@ function record(t,i){
  if(i==null)log.push(t);else if(t)log[i]=t;else log.splice(i,1);
  next[current]=Object.assign({},p,{log});
 
- commit(next);
+ commit(next,current,t?trash:[{tx:p.log[i],owner:p.id,name:p.name,removed:Date.now()},...trash]);
 }
 function change(sign,i){
  const p=book[current],old=p.log[i],base=balance(p)-(old?old.value:0);
@@ -141,7 +148,7 @@ function change(sign,i){
  input.oninput=preview;preview();
  if(old){
   $('section').insertAdjacentHTML('beforeend','<button class="bare" id="remove">حذف تراکنش</button>');
-  $('#remove').onclick=()=>sheet('حذف تراکنش',title+' به مبلغ '+money(Math.abs(old.value))+' حذف شود؟','تأیید حذف',()=>record(null,i));
+  $('#remove').onclick=()=>sheet('حذف تراکنش',title+' به مبلغ '+money(Math.abs(old.value))+' به سطل زباله منتقل شود؟','انتقال به سطل زباله',()=>record(null,i));
  }
 }
 function settle(){
@@ -152,20 +159,25 @@ function settle(){
 function backup(){
  sheet('تنظیمات و پشتیبان‌گیری','<button type="button" class="ghost" onclick="closeSheet();Phone.security()">'+(Phone.hasLock()?'تنظیمات رمز و بیومتریک':'تعیین رمز و بیومتریک')+'</button>'+
  (Phone.hasLock()?'<button type="button" class="primary" onclick="closeSheet();Phone.lockNow()">قفل کردن دفتر</button>':'')+
- '<h2 style="margin-top:20px">نسخه پشتیبان</h2><p>حساب‌ها فقط روی این گوشی هستند. فایل پشتیبان شامل نام‌ها و مبالغ است. آن را در جای امن نگه دار.</p>'+
- (book.length?'<button type="button" class="primary" onclick="Phone.backup(true)">ذخیره نسخه پشتیبان</button><button type="button" class="telegram" onclick="Phone.telegram()">ارسال به تلگرام</button><small>فایل بدون رمز است. برای خودت، «پیام‌های ذخیره‌شده» را انتخاب کن.</small>':'')+
+ '<nav><button type="button" class="ghost" id="night" onclick="theme()">'+(document.body.classList.contains('dark')?'حالت روشن':'حالت تاریک')+'</button><button type="button" class="ghost" onclick="binPage()">سطل زباله</button></nav>'+
+ '<button type="button" class="ghost" onclick="dailyPage()">پشتیبان‌های خودکار روزانه</button>'+
+ '<h2 style="margin-top:20px">نسخه پشتیبان</h2><p>حساب‌ها فقط روی این گوشی هستند. فایل پشتیبان شامل نام‌ها، شماره‌ها، مبالغ و سطل زباله است. آن را در جای امن نگه دار.</p>'+
+ (book.length||trash.length?'<button type="button" class="primary" onclick="Phone.backup(true)">ذخیره نسخه پشتیبان</button><button type="button" class="telegram" onclick="Phone.telegram()">ارسال به تلگرام</button><small>فایل بدون رمز است. برای خودت، «پیام‌های ذخیره‌شده» را انتخاب کن.</small>':'')+
  '<button type="button" class="ghost" onclick="Phone.backup(false)">بازیابی از فایل</button>');
 }
 function restore(raw){
  try{
-  const data=JSON.parse(raw);
-  if(!valid(data)||!data.length)throw Error();
-  sheet('بازیابی حساب‌ها','<p>'+num(data.length)+' مشتری با مجموع طلب '+money(total(data,1))+' و بستانکاری '+money(total(data,-1))+'</p><p>همه حساب‌های فعلی جایگزین می‌شوند. ادامه می‌دهی؟</p>','تأیید جایگزینی',()=>{filter=0;query='';commit(data,-1)});
+  const parsed=parseData(raw),data=parsed.book;
+  sheet('بازیابی حساب‌ها','<p>'+num(data.length)+' مشتری با مجموع طلب '+money(total(data,1))+' و بستانکاری '+money(total(data,-1))+'</p><p>حساب‌ها و سطل زباله جایگزین می‌شوند. ادامه می‌دهی؟</p>','تأیید جایگزینی',()=>{filter=0;query='';commit(data,-1,parsed.trash,true)});
  }catch(e){sheet('خطا','فایل پشتیبان معتبر نیست.')}
 }
 try{
- book=JSON.parse(Phone.load());
+ document.body.classList.toggle('dark',Phone.dark());
+ const state=parseData(Phone.load());
+ book=state.book;trash=state.trash;
+ if(state.expired)Phone.save(JSON.stringify({version:2,book,trash}),false);
  if(!valid(book))throw Error();
+ setInterval(refreshDay,60000);
  render();
 }catch(e){
  book=[];locked=true;
