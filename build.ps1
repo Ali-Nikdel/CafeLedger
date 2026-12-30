@@ -20,5 +20,5 @@ RunTool "$b\d8.bat" --min-api 26 --lib $a --output build build/classes.jar
 Push-Location build
 try { RunTool jar uf main.apk classes.dex } finally { Pop-Location }
 RunTool "$b\zipalign.exe" '-f' 4 build/main.apk build/aligned.apk
-RunTool "$b\apksigner.bat" sign --min-sdk-version 23 --v1-signing-enabled true --v4-signing-enabled false --ks signing/key.p12 --ks-pass file:signing/password --out CafeLedger-2.0.0.apk build/aligned.apk
-RunTool "$b\apksigner.bat" verify --verbose CafeLedger-2.0.0.apk
+RunTool "$b\apksigner.bat" sign --min-sdk-version 23 --v1-signing-enabled true --v4-signing-enabled false --ks signing/key.p12 --ks-pass file:signing/password --out CafeLedger-2.0.1.apk build/aligned.apk
+RunTool "$b\apksigner.bat" verify --verbose CafeLedger-2.0.1.apk

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const el={focus(){},select(){},insertAdjacentHTML(){},classList:{toggle(){}}};
+const el={focus(){},select(){},insertAdjacentHTML(){},classList:{toggle(){},add(){},remove(){}}};
 let saved;
 const ctx=vm.createContext({assert,document:{body:el,querySelector:()=>el},window:{scrollTo(){}},setInterval(){},
  Phone:{sortMode:()=>0,dark:()=>false,load:()=>'[]',save:data=>{saved=data;return true}},read:()=>saved});
@@ -29,6 +29,16 @@ assert.equal(balance(book[0]),150);
 assert.equal(book[0].phone,p.phone);
 assert.equal(trash.length,0);
 assert.ok(statement(book[0],true).includes(statusText(150)));
+const full={name:'<name>',log:Array.from({length:12},(_,i)=>({...tx(100,12-i),note:'<item>'}))};
+const data=statementData(full,true,now);
+assert.equal(data.opening,200);
+assert.equal(data.net,1200);
+assert.equal(data.rows.length,10);
+assert.equal(statementData(full,false,now).rows.length,12);
+assert.ok(receipt(data).includes('&lt;name&gt;'));
+assert.ok(!receipt(data).includes('<item>'));
+assert.equal((receipt(data).match(/class="entry"/g)||[]).length,10);
+assert.ok(formatStatement(data).includes(statusText(1200)));
 const deleted={person:p,removed:now-30*DAY};
 assert.equal(parseData(JSON.stringify({version:2,book:[],trash:[deleted]})).trash.length,0);
 deleted.removed=now-29*DAY;

@@ -1,6 +1,9 @@
 'use strict';
 const $=s=>document.querySelector(s), main=$('main'), shade=$('#shade');
 const paths={
+ plane:'M21 3L3 10l7 3 3 7zM10 13L21 3',
+ chat:'M4.4 17.3A9 9 0 1 1 7 19.5L3 21z M8 8q1 6 7 8l1-2-2-1-1 1q-2-1-3-3l1-1-1-2z',
+ share:'M8 11l8-5M8 13l8 5M8 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0M21 5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0M21 19a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0',
  cup:'M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z M17 10h2a3 3 0 0 1 0 6h-2M7 6c2-2-2-2 0-4M12 6c2-2-2-2 0-4M2 22h18',
  plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M6 6l12 12M6 18L18 6',
  back:'M5 12h14m-7-7 7 7-7 7',left:'M15 5l-7 7 7 7',
@@ -90,7 +93,7 @@ function removeCustomer(){
  $('form button').className='plus';
  $('form').insertAdjacentHTML('beforeend','<button type="button" class="ghost" onclick="closeSheet()">انصراف</button>');
 }
-function closeSheet(){shade.innerHTML=''}
+function closeSheet(){shade.innerHTML='';document.body.classList.remove('sheet-open')}
 function goBack(){
  if(shade.firstChild)closeSheet();
  else if(current>=0){current=-1;render()}
@@ -100,7 +103,8 @@ function goBack(){
 }
 shade.onclick=e=>{if(e.target===shade)closeSheet()};
 function sheet(title,body,action,callback){
- shade.innerHTML=`<section><header><h2 class="fill">${title}</h2><button aria-label="بستن" onclick="closeSheet()">${icon('close')}</button></header><form>${body}<div id="error" role="alert"></div>${action?'<button class="primary">'+action+'</button>':''}</form></section>`;
+ document.body.classList.add('sheet-open');
+ shade.innerHTML=`<section role="dialog" aria-modal="true"><header><h2 class="fill">${title}</h2><button aria-label="بستن" onclick="closeSheet()">${icon('close')}</button></header><form>${body}<div id="error" role="alert"></div>${action?'<button class="primary">'+action+'</button>':''}</form></section>`;
  $('form').onsubmit=e=>{e.preventDefault();if(callback)callback()};
  const input=$('section input');if(input){input.focus();input.select()}
 }

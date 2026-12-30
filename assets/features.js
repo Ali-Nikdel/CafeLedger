@@ -77,20 +77,56 @@ function dailyPage(){
  (names.map((name,i)=>`<button class="ghost" type="button" id="copy${i}">${name==='previous.json'?'قبل از آخرین بازیابی':new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'long',year:'numeric'}).format(new Date(name.slice(0,10)+'T12:00:00'))}</button>`).join('')||'<p>بعد از اولین ثبت، نسخهٔ روزانه ساخته می‌شود.</p>'));
  names.forEach((name,i)=>$('#copy'+i).onclick=()=>restore(Phone.snapshot(name)));
 }
-function statement(p,short){
- let rows=p.log,opening=0;
- if(short&&rows.length>10){
-  opening=balance({log:rows.slice(0,-10)});rows=rows.slice(-10);
+function statementData(p,short,now=Date.now()){
+ const start=short?Math.max(0,p.log.length-10):0;
+ return {name:p.name,now,rows:p.log.slice(start),net:balance(p),
+  opening:start?balance({log:p.log.slice(0,start)}):null};
+}
+function formatStatement({name,now,rows,net,opening}){
+ const lines=['دفتر حساب کافه · '+name,date.format(now),''];
+ if(opening!==null)lines.push('مانده قبلی · '+statusText(opening),'');
+ for(const t of rows){
+  lines.push((t.value>0?'افزایش بدهی':'پرداخت مشتری')+' · '+money(Math.abs(t.value)),
+   date.format(t.at)+(t.note?' — '+t.note:''),'');
  }
- return ['دفتر حساب کافه · '+p.name,'صورت‌حساب تا '+date.format(Date.now()),
-  ...(short&&p.log.length>10?['مانده قبلی · '+statusText(opening)]:[]),
-  ...rows.map(t=>date.format(t.at)+' | '+(t.value>0?'افزایش بدهی':'پرداخت مشتری')+' · '+money(Math.abs(t.value))+(t.note?' · '+t.note:'')),
-  'مانده نهایی · '+statusText(balance(p))].join('\n');
+ return lines.concat('مانده نهایی · '+statusText(net)).join('\n');
+}
+function statement(p,short){return formatStatement(statementData(p,short));}
+function receipt({name,now,net,opening,rows}){
+ const caption=net>0?'مانده بدهی':net<0?'مانده اعتبار':'تسویه شده';
+ const items=rows.map(t=>{
+  const paid=t.value<0;
+  const type=paid?'پرداخت مشتری':'افزایش بدهی';
+  return `<div class="entry">
+   <div><bdi>${esc(t.note||type)}</bdi><small>${date.format(t.at)}</small></div>
+   <div class="price ${paid?'credit':''}"><bdi>${num(Math.abs(t.value))}</bdi><small>${type}</small></div>
+  </div>`;
+ }).join('');
+ return `<div class="receipt">
+  <div class="summary">
+   <div><strong><bdi>${esc(name)}</bdi></strong><small>تا ${date.format(now)}</small></div>
+   <div><small>${caption}</small><strong>${num(Math.abs(net))} <span>تومان</span></strong></div>
+  </div>
+  ${opening===null?'':'<p class="opening">مانده قبلی · '+statusText(opening)+'</p>'}
+  <div class="entries">
+   <div class="columns"><span>شرح تراکنش</span><span>مبلغ (تومان)</span></div>
+   ${items||'<p class="no-items">هنوز تراکنشی ثبت نشده است.</p>'}
+  </div>
+ </div>`;
 }
 function sharePage(short=true){
- const p=book[current],text=statement(p,short);
- sheet('صورت‌حساب مشتری',(p.log.length>10?`<button class="ghost" type="button" onclick="sharePage(${!short})">${short?'نمایش همهٔ تراکنش‌ها':'فقط ۱۰ تراکنش اخیر'}</button>`:'')+
- '<pre>'+esc(text)+'</pre><small>گیرنده را در برنامهٔ مقصد انتخاب و تأیید کن.</small><nav><button type="button" class="telegram" id="tg">تلگرام</button><button type="button" class="primary" id="wa">واتساپ</button></nav><button type="button" class="ghost" id="other">اشتراک‌گذاری</button>');
+ const p=book[current],data=statementData(p,short),text=formatStatement(data);
+ const range=p.log.length>10?`<button class="ghost range" type="button" onclick="sharePage(${!short})">${short?'نمایش همهٔ '+num(p.log.length)+' تراکنش':'فقط ۱۰ تراکنش اخیر'}</button>`:'';
+ sheet('صورت‌حساب مشتری',`${range}${receipt(data)}
+  <div class="send-panel">
+   <small>گیرنده را در برنامهٔ مقصد انتخاب و تأیید کن.</small>
+   <nav aria-label="ارسال صورت‌حساب">
+    <button type="button" class="telegram" id="tg">${icon('plane')}تلگرام</button>
+    <button type="button" class="primary" id="wa">${icon('chat')}واتساپ</button>
+   </nav>
+   <button type="button" class="ghost" id="other">${icon('share')}سایر برنامه‌ها</button>
+  </div>`);
+ $('section').classList.add('billing');
  for(const [id,app] of [['tg','telegram'],['wa','whatsapp'],['other','share']])$('#'+id).onclick=()=>Phone.message(app,'',text);
 }
 function remind(){

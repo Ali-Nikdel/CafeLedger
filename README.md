@@ -6,7 +6,7 @@
 
 ثبت سفارش، پرداخت و تسویه روی یک گوشی اندرویدی، بدون اینترنت و ساخت حساب کاربری
 
-[**دانلود مستقیم نسخهٔ ۲.۰ برای اندروید**](https://github.com/Ali-Nikdel/CafeLedger/releases/download/v2.0.0/CafeLedger-2.0.0.apk) · [همهٔ نسخه‌ها](https://github.com/Ali-Nikdel/CafeLedger/releases)
+[**دانلود مستقیم نسخهٔ ۲.۰.۱ برای اندروید**](https://github.com/Ali-Nikdel/CafeLedger/releases/download/v2.0.1/CafeLedger-2.0.1.apk) · [همهٔ نسخه‌ها](https://github.com/Ali-Nikdel/CafeLedger/releases)
 
 </div>
 
@@ -34,11 +34,20 @@
 
 ۴. برای اصلاح مبلغ یا حذف یک ثبت، تراکنش را در ریز حساب لمس کنید. مشتری یا تراکنش حذف‌شده تا ۳۰ روز از منوی «سطل زباله» قابل بازیابی است. اگر هر دو حذف شده‌اند ابتدا مشتری را برگردانید.
 
+## صورت‌حساب مشتری
+
+شرح و تاریخ هر تراکنش سمت راست و مبلغ به تومان سمت چپ قرار دارد. ماندهٔ نهایی را بالای صورت‌حساب بررسی کنید و از دکمه‌های پایین صفحه برای اشتراک متن استفاده کنید.
+
+<div align="center">
+<img src="docs/screenshots/statement-light.png" width="260" alt="صورت‌حساب در حالت روشن">
+<img src="docs/screenshots/statement.png" width="260" alt="صورت‌حساب در حالت تاریک">
+</div>
+
 ## امکانات نسخهٔ ۲
 
 <div align="center">
 <img src="docs/screenshots/dark.png" width="260" alt="حالت تاریک و فیلتر بدهی ۳۰ روزه">
-<img src="docs/screenshots/statement.png" width="260" alt="پیش‌نمایش صورت‌حساب مشتری">
+
 </div>
 
 - شماره تماس اختیاری است. برای تغییر آن، مداد کنار نام مشتری را بزنید.
@@ -80,6 +89,6 @@ Use PowerShell 7, JDK 17, Android SDK Platform 36 and Build Tools 36.0.0. Set JA
 
 Run `node tests/ledger.cjs` for the ledger and migration checks.
 
-The script builds and verifies CafeLedger-2.0.0.apk. A fresh checkout creates a local signing key in signing/. Keep that directory private and backed up. Local builds use a different key from the published APK and cannot update it in place.
+The script builds and verifies CafeLedger-2.0.1.apk. A fresh checkout creates a local signing key in signing/. Keep that directory private and backed up. Local builds use a different key from the published APK and cannot update it in place.
 
 The Android package ID remains ir.saleh.cafebook for compatibility with earlier releases. The bundled Vazirmatn font is distributed under the [SIL Open Font License](assets/OFL.txt).
